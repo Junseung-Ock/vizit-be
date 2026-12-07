@@ -14,6 +14,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Slf4j
@@ -27,7 +28,7 @@ public class LegalDistrictLoader implements ApplicationRunner {
     private final LegalDistrictRepository legalDistrictRepository;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void run(ApplicationArguments args) throws Exception {
         if (legalDistrictRepository.count() > 0) {
             log.info("법정동 코드 데이터가 이미 존재합니다. 적재를 건너뜁니다.");
@@ -40,6 +41,8 @@ public class LegalDistrictLoader implements ApplicationRunner {
         ClassPathResource resource = new ClassPathResource(CSV_PATH);
         List<LegalDistrict> batch = new ArrayList<>(BATCH_SIZE);
         int total = 0;
+        String currentSigunguCode = null;
+        String currentSigunguName = null;
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
@@ -54,10 +57,35 @@ public class LegalDistrictLoader implements ApplicationRunner {
                 String fullName = columns[1].trim();
                 boolean active = "존재".equals(columns[2].trim());
 
-                String[] nameParts = fullName.split(" ", 3);
+                String[] nameParts = fullName.split(" ");
                 String sidoName = nameParts[0];
-                String sigunguName = nameParts.length >= 2 ? nameParts[1] : null;
-                String dongName = nameParts.length >= 3 ? nameParts[2] : null;
+                String sigunguName;
+                String dongName;
+
+                boolean isSigunguRow = code.substring(5).equals("00000") && nameParts.length >= 2;
+
+                if (nameParts.length == 1) {
+                    sigunguName = null;
+                    dongName = null;
+                } else if (isSigunguRow) {
+                    sigunguName = String.join(" ", Arrays.copyOfRange(nameParts, 1, nameParts.length));
+                    currentSigunguCode = code.substring(0, 5);
+                    currentSigunguName = sigunguName;
+                    dongName = null;
+                } else {
+                    String rowSigunguCode = code.substring(0, 5);
+                    if (rowSigunguCode.equals(currentSigunguCode)) {
+                        sigunguName = currentSigunguName;
+                        int dongStart = 1 + currentSigunguName.split(" ").length;
+                        dongName = dongStart < nameParts.length
+                                ? String.join(" ", Arrays.copyOfRange(nameParts, dongStart, nameParts.length))
+                                : null;
+                    } else {
+                        // 세종처럼 시군구 없이 바로 읍면동인 경우
+                        sigunguName = null;
+                        dongName = String.join(" ", Arrays.copyOfRange(nameParts, 1, nameParts.length));
+                    }
+                }
 
                 batch.add(LegalDistrict.of(code, sidoName, sigunguName, dongName, active));
 
