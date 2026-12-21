@@ -40,6 +40,8 @@ Java 클래스: `global.response.ApiResponse<T>`
 
 전체 수정(`PUT`)은 사용하지 않는다.
 
+> DELETE는 HTTP 204 No Content로 응답하며, 본문을 포함하지 않는다. ApiResponse 래퍼의 예외 케이스.
+
 ## 에러 코드
 
 `global.exception.ErrorCode` enum으로 관리.
