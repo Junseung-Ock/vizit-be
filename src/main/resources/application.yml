@@ -17,3 +17,9 @@ jwt:
 kakao:
   api:
     base-url: https://kapi.kakao.com
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
