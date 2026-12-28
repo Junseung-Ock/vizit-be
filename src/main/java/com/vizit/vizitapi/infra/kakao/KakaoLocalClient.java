@@ -45,7 +45,7 @@ public class KakaoLocalClient {
                                 .queryParam("page", page)
                                 .queryParam("size", size);
                         if (x != null && y != null) {
-                            uriBuilder.queryParam("x", x).queryParam("y", y);
+                            uriBuilder.queryParam("x", x).queryParam("y", y).queryParam("sort", "distance");
                         }
                         return uriBuilder.build();
                     })
