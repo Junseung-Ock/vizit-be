@@ -8,6 +8,8 @@ import com.vizit.vizitapi.domain.map.repository.MapPlaceRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +31,14 @@ public class MapPlaceService {
         }
         MapPlace place = MapPlace.create(mapId, userId, request.kakaoPlaceId(),
                 request.name(), request.x(), request.y(), request.category(), request.roadAddress());
-        return MapPlaceResponse.from(mapPlaceRepository.save(place));
+        try {
+            return MapPlaceResponse.from(mapPlaceRepository.save(place));
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException) {
+                throw new CustomException(ErrorCode.MAP_PLACE_ALREADY_EXISTS);
+            }
+            throw e;
+        }
     }
 
     public List<MapPlaceResponse> getPlaces(Long userId, Long mapId) {
