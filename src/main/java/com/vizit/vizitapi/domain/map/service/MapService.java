@@ -1,5 +1,6 @@
 package com.vizit.vizitapi.domain.map.service;
 
+import com.vizit.vizitapi.domain.conquest.entity.ConquestRound;
 import com.vizit.vizitapi.domain.conquest.repository.ConquestRoundRepository;
 import com.vizit.vizitapi.domain.conquest.repository.RegionConquestRepository;
 import com.vizit.vizitapi.domain.map.dto.*;
@@ -22,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -70,15 +73,37 @@ public class MapService {
     }
 
     public List<MapResponse> getMyMaps(Long userId) {
-        return mapMemberRepository.findByUserId(userId).stream()
+        List<MapMember> memberships = mapMemberRepository.findByUserId(userId);
+        if (memberships.isEmpty()) return List.of();
+
+        List<Long> mapIds = memberships.stream().map(MapMember::getMapId).toList();
+
+        Map<Long, TravelMap> mapById = travelMapRepository.findAllById(mapIds).stream()
+                .collect(Collectors.toMap(TravelMap::getId, m -> m));
+
+        Map<Long, Integer> memberCountByMapId = mapMemberRepository.countGroupByMapId(mapIds).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+
+        Map<Long, ConquestRound> activeRoundByMapId = conquestRoundRepository
+                .findAllByMapIdInAndCompletedAtIsNull(mapIds).stream()
+                .collect(Collectors.toMap(ConquestRound::getMapId, r -> r));
+
+        List<Long> roundIds = activeRoundByMapId.values().stream().map(ConquestRound::getId).toList();
+        Map<Long, Integer> conqueredCountByRoundId = roundIds.isEmpty()
+                ? Map.of()
+                : regionConquestRepository.countGroupByRoundId(roundIds).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+
+        return memberships.stream()
                 .map(membership -> {
-                    TravelMap map = travelMapRepository.findById(membership.getMapId())
-                            .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
-                    int memberCount = mapMemberRepository.countByMapId(map.getId());
+                    TravelMap map = mapById.get(membership.getMapId());
+                    if (map == null) throw new CustomException(ErrorCode.MAP_NOT_FOUND);
+                    int memberCount = memberCountByMapId.getOrDefault(map.getId(), 0);
                     int totalCount = map.getConquestUnit().getTotalRegionCount();
-                    int conqueredCount = conquestRoundRepository.findByMapIdAndCompletedAtIsNull(map.getId())
-                            .map(round -> regionConquestRepository.countByRoundId(round.getId()))
-                            .orElse(0);
+                    ConquestRound activeRound = activeRoundByMapId.get(map.getId());
+                    int conqueredCount = activeRound != null
+                            ? conqueredCountByRoundId.getOrDefault(activeRound.getId(), 0)
+                            : 0;
                     return MapResponse.of(map, memberCount, conqueredCount, totalCount);
                 })
                 .toList();
