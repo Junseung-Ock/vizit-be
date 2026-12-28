@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ConquestUnit {
     SIDO(16),
-    SIGUNGU(268),
+    SIGUNGU(269),
     DONG(5067);
 
     private final int totalRegionCount;

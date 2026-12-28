@@ -81,8 +81,8 @@ public class LegalDistrictLoader implements ApplicationRunner {
                                 ? String.join(" ", Arrays.copyOfRange(nameParts, dongStart, nameParts.length))
                                 : null;
                     } else {
-                        // 세종처럼 시군구 없이 바로 읍면동인 경우
-                        sigunguName = null;
+                        // 세종처럼 시군구 없이 바로 읍면동인 경우 — 시도 자체가 시군구 역할을 하므로 시도명 사용
+                        sigunguName = sidoName;
                         dongName = String.join(" ", Arrays.copyOfRange(nameParts, 1, nameParts.length));
                     }
                 }
