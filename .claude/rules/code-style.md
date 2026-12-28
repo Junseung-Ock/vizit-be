@@ -41,6 +41,13 @@ com.vizit.vizitapi
 | DTO (응답) | `{Domain}Response` | `UserPlaceResponse` |
 | Enum | 대문자 스네이크 | `WISHLIST`, `PUBLIC` |
 
+## 동시성
+
+- unique 제약이 있는 엔티티를 save하기 전에 `existsBy*()`로 중복을 확인하는 패턴(check-then-act)은 race condition을 유발한다.
+- 이 패턴을 쓸 때는 반드시 아래 중 하나를 적용한다.
+  - `DataIntegrityViolationException` catch: 제약 위반 시 409 또는 무시 처리. 단순한 중복 방지에 적합.
+  - 비관적 잠금(`@Lock(PESSIMISTIC_WRITE)`): 부모 행을 잠가 같은 리소스의 요청을 직렬화. 여러 check-then-act가 한 트랜잭션에 묶이는 경우 적합.
+
 ## 기타
 
 - Lombok `@RequiredArgsConstructor` + `final` 필드로 의존성 주입.

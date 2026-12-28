@@ -12,7 +12,6 @@ import com.vizit.vizitapi.domain.conquest.repository.ConquestRoundRepository;
 import com.vizit.vizitapi.domain.conquest.repository.RegionConquestRepository;
 import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
 import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
-import com.vizit.vizitapi.domain.region.repository.LegalDistrictRepository;
 import com.vizit.vizitapi.domain.user.repository.UserRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
@@ -44,7 +43,6 @@ class MapServiceTest {
     @Mock private ValueOperations<String, String> valueOperations;
     @Mock private ConquestRoundRepository conquestRoundRepository;
     @Mock private RegionConquestRepository regionConquestRepository;
-    @Mock private LegalDistrictRepository legalDistrictRepository;
 
     @InjectMocks private MapService mapService;
 
@@ -151,6 +149,19 @@ class MapServiceTest {
 
         assertThat(map.getConquestUnit()).isEqualTo(ConquestUnit.DONG);
         assertThat(response.conquestUnit()).isEqualTo(ConquestUnit.DONG);
+    }
+
+    @Test
+    void 같은_conquestUnit으로_변경하면_RegionConquest를_삭제하지_않는다() {
+        TravelMap map = mapWithId(1L); // ConquestUnit.SIGUNGU
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 1L))
+                .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
+        when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
+        when(mapMemberRepository.countByMapId(1L)).thenReturn(1);
+
+        mapService.updateConquestUnit(1L, 1L, new UpdateConquestUnitRequest(ConquestUnit.SIGUNGU));
+
+        verify(regionConquestRepository, never()).deleteAllByRoundId(any());
     }
 
     @Test

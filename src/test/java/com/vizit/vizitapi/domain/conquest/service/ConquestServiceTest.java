@@ -11,7 +11,6 @@ import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
 import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
 import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
-import com.vizit.vizitapi.domain.region.repository.LegalDistrictRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
 import com.vizit.vizitapi.infra.kakao.KakaoLocalClient;
@@ -39,7 +38,6 @@ class ConquestServiceTest {
     @Mock private ConquestRoundRepository conquestRoundRepository;
     @Mock private RegionConquestRepository regionConquestRepository;
     @Mock private VerificationPhotoRepository verificationPhotoRepository;
-    @Mock private LegalDistrictRepository legalDistrictRepository;
     @Mock private KakaoLocalClient kakaoLocalClient;
 
     @InjectMocks private ConquestService conquestService;
@@ -93,13 +91,12 @@ class ConquestServiceTest {
         when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
         when(regionConquestRepository.existsByRoundIdAndRegionCode(10L, "11010")).thenReturn(false);
         when(regionConquestRepository.countByRoundId(10L)).thenReturn(1);
-        when(legalDistrictRepository.countDistinctSigunguCode()).thenReturn(260L);
 
         VerificationPhotoResponse response = conquestService.uploadVerificationPhoto(2L, 1L, X, Y);
 
         assertThat(response.newConquest()).isTrue();
         assertThat(response.conqueredRegionCount()).isEqualTo(1);
-        assertThat(response.totalRegionCount()).isEqualTo(260);
+        assertThat(response.totalRegionCount()).isEqualTo(268);
         assertThat(response.roundCompleted()).isFalse();
         verify(regionConquestRepository).save(any(RegionConquest.class));
     }
@@ -118,7 +115,6 @@ class ConquestServiceTest {
         when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
         when(regionConquestRepository.existsByRoundIdAndRegionCode(10L, "11010")).thenReturn(true);
         when(regionConquestRepository.countByRoundId(10L)).thenReturn(5);
-        when(legalDistrictRepository.countDistinctSigunguCode()).thenReturn(260L);
 
         VerificationPhotoResponse response = conquestService.uploadVerificationPhoto(2L, 1L, X, Y);
 
@@ -140,7 +136,6 @@ class ConquestServiceTest {
         when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
         when(regionConquestRepository.existsByRoundIdAndRegionCode(10L, "11")).thenReturn(false);
         when(regionConquestRepository.countByRoundId(10L)).thenReturn(17);
-        when(legalDistrictRepository.countDistinctSidoCode()).thenReturn(17L);
 
         VerificationPhotoResponse response = conquestService.uploadVerificationPhoto(1L, 1L, X, Y);
 
@@ -165,7 +160,6 @@ class ConquestServiceTest {
         when(conquestRoundRepository.save(any(ConquestRound.class))).thenReturn(newRound);
         when(regionConquestRepository.existsByRoundIdAndRegionCode(20L, "11010")).thenReturn(false);
         when(regionConquestRepository.countByRoundId(20L)).thenReturn(1);
-        when(legalDistrictRepository.countDistinctSigunguCode()).thenReturn(260L);
 
         VerificationPhotoResponse response = conquestService.uploadVerificationPhoto(1L, 1L, X, Y);
 

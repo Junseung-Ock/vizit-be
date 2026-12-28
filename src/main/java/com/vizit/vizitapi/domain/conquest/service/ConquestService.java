@@ -11,12 +11,13 @@ import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
 import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
 import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
-import com.vizit.vizitapi.domain.region.repository.LegalDistrictRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
 import com.vizit.vizitapi.infra.kakao.KakaoLocalClient;
 import com.vizit.vizitapi.infra.kakao.dto.RegionCodeResult;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +31,6 @@ public class ConquestService {
     private final ConquestRoundRepository conquestRoundRepository;
     private final RegionConquestRepository regionConquestRepository;
     private final VerificationPhotoRepository verificationPhotoRepository;
-    private final LegalDistrictRepository legalDistrictRepository;
     private final KakaoLocalClient kakaoLocalClient;
 
     @Transactional
@@ -52,7 +52,15 @@ public class ConquestService {
 
         boolean newConquest = !regionConquestRepository.existsByRoundIdAndRegionCode(round.getId(), regionCode);
         if (newConquest) {
-            regionConquestRepository.save(RegionConquest.of(round.getId(), mapId, regionCode));
+            try {
+                regionConquestRepository.save(RegionConquest.of(round.getId(), mapId, regionCode));
+            } catch (DataIntegrityViolationException e) {
+                if (e.getCause() instanceof ConstraintViolationException) {
+                    newConquest = false;
+                } else {
+                    throw e;
+                }
+            }
         }
 
         int conqueredCount = regionConquestRepository.countByRoundId(round.getId());
@@ -83,10 +91,6 @@ public class ConquestService {
     }
 
     public int getTotalRegionCount(ConquestUnit unit) {
-        return (int) switch (unit) {
-            case SIDO -> legalDistrictRepository.countDistinctSidoCode();
-            case SIGUNGU -> legalDistrictRepository.countDistinctSigunguCode();
-            case DONG -> legalDistrictRepository.countDistinctDongCode();
-        };
+        return unit.getTotalRegionCount();
     }
 }

@@ -9,7 +9,6 @@ import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
 import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
 import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
-import com.vizit.vizitapi.domain.region.repository.LegalDistrictRepository;
 import com.vizit.vizitapi.domain.user.entity.User;
 import com.vizit.vizitapi.domain.user.repository.UserRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
@@ -39,7 +38,6 @@ public class MapService {
     private final StringRedisTemplate redisTemplate;
     private final ConquestRoundRepository conquestRoundRepository;
     private final RegionConquestRepository regionConquestRepository;
-    private final LegalDistrictRepository legalDistrictRepository;
 
     @Transactional
     public MapResponse createMap(Long userId, CreateMapRequest request) {
@@ -58,10 +56,13 @@ public class MapService {
         }
         TravelMap map = travelMapRepository.findById(mapId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
+        ConquestUnit previousUnit = map.getConquestUnit();
         map.updateConquestUnit(request.conquestUnit());
 
-        conquestRoundRepository.findByMapIdAndCompletedAtIsNull(mapId)
-                .ifPresent(round -> regionConquestRepository.deleteAllByRoundId(round.getId()));
+        if (previousUnit != request.conquestUnit()) {
+            conquestRoundRepository.findByMapIdAndCompletedAtIsNull(mapId)
+                    .ifPresent(round -> regionConquestRepository.deleteAllByRoundId(round.getId()));
+        }
 
         int memberCount = mapMemberRepository.countByMapId(mapId);
         int totalCount = getTotalRegionCount(request.conquestUnit());
@@ -74,8 +75,11 @@ public class MapService {
                     TravelMap map = travelMapRepository.findById(membership.getMapId())
                             .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
                     int memberCount = mapMemberRepository.countByMapId(map.getId());
-                    int[] counts = getConquestCounts(map.getId(), map.getConquestUnit());
-                    return MapResponse.of(map, memberCount, counts[0], counts[1]);
+                    int totalCount = map.getConquestUnit().getTotalRegionCount();
+                    int conqueredCount = conquestRoundRepository.findByMapIdAndCompletedAtIsNull(map.getId())
+                            .map(round -> regionConquestRepository.countByRoundId(round.getId()))
+                            .orElse(0);
+                    return MapResponse.of(map, memberCount, conqueredCount, totalCount);
                 })
                 .toList();
     }
@@ -158,10 +162,6 @@ public class MapService {
     }
 
     private int getTotalRegionCount(ConquestUnit unit) {
-        return (int) switch (unit) {
-            case SIDO -> legalDistrictRepository.countDistinctSidoCode();
-            case SIGUNGU -> legalDistrictRepository.countDistinctSigunguCode();
-            case DONG -> legalDistrictRepository.countDistinctDongCode();
-        };
+        return unit.getTotalRegionCount();
     }
 }
