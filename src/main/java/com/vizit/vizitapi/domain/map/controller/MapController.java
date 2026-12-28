@@ -49,6 +49,7 @@ public class MapController {
     }
 
     @PostMapping("/join")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<MapResponse> joinByInviteLink(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestBody @Valid JoinMapRequest request) {
