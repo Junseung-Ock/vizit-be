@@ -1,0 +1,25 @@
+package com.vizit.vizitapi.domain.map.dto;
+
+import com.vizit.vizitapi.domain.map.entity.MapStatus;
+import com.vizit.vizitapi.domain.map.entity.TravelMap;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record MapDetailResponse(
+        Long id,
+        String name,
+        MapStatus status,
+        List<MapMemberResponse> members,
+        LocalDateTime createdAt
+) {
+    public static MapDetailResponse of(TravelMap map, List<MapMemberResponse> members) {
+        return new MapDetailResponse(
+                map.getId(),
+                map.getName(),
+                map.getStatus(),
+                members,
+                map.getCreatedAt()
+        );
+    }
+}

@@ -1,0 +1,112 @@
+package com.vizit.vizitapi.domain.map.service;
+
+import com.vizit.vizitapi.domain.map.dto.*;
+import com.vizit.vizitapi.domain.map.entity.MapMember;
+import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
+import com.vizit.vizitapi.domain.map.entity.TravelMap;
+import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
+import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
+import com.vizit.vizitapi.domain.user.entity.User;
+import com.vizit.vizitapi.domain.user.repository.UserRepository;
+import com.vizit.vizitapi.global.exception.CustomException;
+import com.vizit.vizitapi.global.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MapService {
+
+    private static final String INVITE_KEY_PREFIX = "map:invite:";
+    private static final Duration INVITE_TTL = Duration.ofHours(48);
+
+    private final TravelMapRepository travelMapRepository;
+    private final MapMemberRepository mapMemberRepository;
+    private final UserRepository userRepository;
+    private final StringRedisTemplate redisTemplate;
+
+    @Transactional
+    public MapResponse createMap(Long userId, CreateMapRequest request) {
+        TravelMap map = travelMapRepository.save(TravelMap.create(request.name(), userId));
+        mapMemberRepository.save(MapMember.of(map.getId(), userId, MapMemberRole.OWNER));
+        return MapResponse.of(map, 1);
+    }
+
+    public List<MapResponse> getMyMaps(Long userId) {
+        return mapMemberRepository.findByUserId(userId).stream()
+                .map(membership -> {
+                    TravelMap map = travelMapRepository.findById(membership.getMapId())
+                            .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
+                    int memberCount = mapMemberRepository.countByMapId(map.getId());
+                    return MapResponse.of(map, memberCount);
+                })
+                .toList();
+    }
+
+    public MapDetailResponse getMap(Long userId, Long mapId) {
+        validateMember(userId, mapId);
+        TravelMap map = travelMapRepository.findById(mapId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
+        List<MapMemberResponse> members = mapMemberRepository.findByMapId(mapId).stream()
+                .map(m -> {
+                    User user = userRepository.findById(m.getUserId())
+                            .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+                    return MapMemberResponse.of(m, user);
+                })
+                .toList();
+        return MapDetailResponse.of(map, members);
+    }
+
+    @Transactional
+    public MapInviteLinkResponse createInviteLink(Long userId, Long mapId) {
+        MapMember requester = mapMemberRepository.findByMapIdAndUserId(mapId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_ACCESS_DENIED));
+        if (requester.getRole() != MapMemberRole.OWNER) {
+            throw new CustomException(ErrorCode.MAP_ACCESS_DENIED);
+        }
+        String token = UUID.randomUUID().toString();
+        redisTemplate.opsForValue().set(INVITE_KEY_PREFIX + token, String.valueOf(mapId), INVITE_TTL);
+        return new MapInviteLinkResponse(token);
+    }
+
+    @Transactional
+    public MapResponse joinByInviteLink(Long userId, JoinMapRequest request) {
+        String key = INVITE_KEY_PREFIX + request.token();
+        String mapIdStr = redisTemplate.opsForValue().get(key);
+        if (mapIdStr == null) {
+            throw new CustomException(ErrorCode.MAP_INVITE_NOT_FOUND);
+        }
+        Long mapId = Long.parseLong(mapIdStr);
+        if (mapMemberRepository.existsByMapIdAndUserId(mapId, userId)) {
+            throw new CustomException(ErrorCode.MAP_MEMBER_ALREADY_EXISTS);
+        }
+        TravelMap map = travelMapRepository.findById(mapId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
+        mapMemberRepository.save(MapMember.of(mapId, userId, MapMemberRole.MEMBER));
+        int memberCount = mapMemberRepository.countByMapId(mapId);
+        return MapResponse.of(map, memberCount);
+    }
+
+    @Transactional
+    public void leaveMap(Long userId, Long mapId) {
+        MapMember membership = mapMemberRepository.findByMapIdAndUserId(mapId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_ACCESS_DENIED));
+        if (membership.getRole() == MapMemberRole.OWNER) {
+            throw new CustomException(ErrorCode.MAP_OWNER_CANNOT_LEAVE);
+        }
+        mapMemberRepository.delete(membership);
+    }
+
+    private void validateMember(Long userId, Long mapId) {
+        if (!mapMemberRepository.existsByMapIdAndUserId(mapId, userId)) {
+            throw new CustomException(ErrorCode.MAP_ACCESS_DENIED);
+        }
+    }
+}
