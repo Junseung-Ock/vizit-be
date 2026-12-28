@@ -193,12 +193,17 @@ class MapServiceTest {
     }
 
     @Test
-    void 같은_conquestUnit으로_변경하면_RegionConquest를_삭제하지_않는다() {
+    void 활성_회차가_있어도_같은_conquestUnit으로_변경하면_RegionConquest를_삭제하지_않는다() {
         TravelMap map = mapWithId(1L); // ConquestUnit.SIGUNGU
+        ConquestRound round = ConquestRound.start(1L, 1);
+        ReflectionTestUtils.setField(round, "id", 10L);
+
         when(mapMemberRepository.findByMapIdAndUserId(1L, 1L))
                 .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
         when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
         when(mapMemberRepository.countByMapId(1L)).thenReturn(1);
+        // 가드가 실패해 실제로 호출되는 경우 round를 반환하도록 설정 (가드가 동작하면 호출 안 됨)
+        lenient().when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
 
         mapService.updateConquestUnit(1L, 1L, new UpdateConquestUnitRequest(ConquestUnit.SIGUNGU));
 
