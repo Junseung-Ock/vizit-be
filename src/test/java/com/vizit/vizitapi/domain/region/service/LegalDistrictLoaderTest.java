@@ -58,10 +58,10 @@ class LegalDistrictLoaderTest {
     }
 
     @Test
-    void 버그1_세종_동행은_sigunguName이_null이고_dongName에_동명이_들어간다() {
+    void 세종_동행은_sigunguName에_시도명이_들어가고_dongName에_동명이_들어간다() {
         LegalDistrict dong = findByCode("3611010100"); // 세종특별자치시 반곡동
         assertThat(dong.getSidoName()).isEqualTo("세종특별자치시");
-        assertThat(dong.getSigunguName()).isNull();
+        assertThat(dong.getSigunguName()).isEqualTo("세종특별자치시");
         assertThat(dong.getDongName()).isEqualTo("반곡동");
     }
 
