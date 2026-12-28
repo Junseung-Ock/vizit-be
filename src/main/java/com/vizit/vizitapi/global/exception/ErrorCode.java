@@ -17,6 +17,7 @@ public enum ErrorCode {
 
     // Place
     PLACE_KAKAO_SEARCH_FAILED(HttpStatus.BAD_GATEWAY, "카카오 장소 검색에 실패했습니다."),
+    PLACE_GEOCODING_FAILED(HttpStatus.BAD_GATEWAY, "좌표 기반 행정구역 조회에 실패했습니다."),
 
     // Map
     MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "지도를 찾을 수 없습니다."),
