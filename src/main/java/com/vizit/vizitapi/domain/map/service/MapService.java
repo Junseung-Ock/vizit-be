@@ -11,6 +11,8 @@ import com.vizit.vizitapi.domain.user.repository.UserRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +91,14 @@ public class MapService {
         }
         TravelMap map = travelMapRepository.findById(mapId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
-        mapMemberRepository.save(MapMember.of(mapId, userId, MapMemberRole.MEMBER));
+        try {
+            mapMemberRepository.save(MapMember.of(mapId, userId, MapMemberRole.MEMBER));
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException) {
+                throw new CustomException(ErrorCode.MAP_MEMBER_ALREADY_EXISTS);
+            }
+            throw e;
+        }
         int memberCount = mapMemberRepository.countByMapId(mapId);
         return MapResponse.of(map, memberCount);
     }
