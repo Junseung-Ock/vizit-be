@@ -3,6 +3,7 @@ package com.vizit.vizitapi.domain.map.service;
 import com.vizit.vizitapi.domain.map.dto.JoinMapRequest;
 import com.vizit.vizitapi.domain.map.dto.MapInviteLinkResponse;
 import com.vizit.vizitapi.domain.map.dto.MapResponse;
+import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.MapMember;
 import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
@@ -41,7 +42,7 @@ class MapServiceTest {
     @InjectMocks private MapService mapService;
 
     private TravelMap mapWithId(Long id) {
-        TravelMap map = TravelMap.create("test map", 1L);
+        TravelMap map = TravelMap.create("test map", 1L, ConquestUnit.SIGUNGU);
         ReflectionTestUtils.setField(map, "id", id);
         return map;
     }

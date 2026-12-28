@@ -36,9 +36,24 @@ public class MapService {
 
     @Transactional
     public MapResponse createMap(Long userId, CreateMapRequest request) {
-        TravelMap map = travelMapRepository.save(TravelMap.create(request.name(), userId));
+        TravelMap map = travelMapRepository.save(TravelMap.create(request.name(), userId, request.conquestUnit()));
         mapMemberRepository.save(MapMember.of(map.getId(), userId, MapMemberRole.OWNER));
         return MapResponse.of(map, 1);
+    }
+
+    @Transactional
+    public MapResponse updateConquestUnit(Long userId, Long mapId, UpdateConquestUnitRequest request) {
+        MapMember member = mapMemberRepository.findByMapIdAndUserId(mapId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_ACCESS_DENIED));
+        if (member.getRole() != MapMemberRole.OWNER) {
+            throw new CustomException(ErrorCode.MAP_ACCESS_DENIED);
+        }
+        TravelMap map = travelMapRepository.findById(mapId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MAP_NOT_FOUND));
+        map.updateConquestUnit(request.conquestUnit());
+        // TODO: RegionConquest 초기화 (RegionConquest 구현 시 추가)
+        int memberCount = mapMemberRepository.countByMapId(mapId);
+        return MapResponse.of(map, memberCount);
     }
 
     public List<MapResponse> getMyMaps(Long userId) {

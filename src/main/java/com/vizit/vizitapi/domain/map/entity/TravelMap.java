@@ -26,12 +26,21 @@ public class TravelMap extends BaseEntity {
     @Column(nullable = false)
     private MapStatus status;
 
-    public static TravelMap create(String name, Long createdByUserId) {
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ConquestUnit conquestUnit;
+
+    public static TravelMap create(String name, Long createdByUserId, ConquestUnit conquestUnit) {
         TravelMap map = new TravelMap();
         map.name = name;
         map.createdByUserId = createdByUserId;
         map.status = MapStatus.ACTIVE;
+        map.conquestUnit = conquestUnit;
         return map;
+    }
+
+    public void updateConquestUnit(ConquestUnit conquestUnit) {
+        this.conquestUnit = conquestUnit;
     }
 
     public void complete() {
