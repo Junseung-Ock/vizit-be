@@ -21,6 +21,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +58,7 @@ class MapServiceTest {
         MapInviteLinkResponse response = mapService.createInviteLink(1L, 1L);
 
         assertThat(response.token()).isNotBlank();
-        verify(valueOperations).set(anyString(), eq("1"), any());
+        verify(valueOperations).set(eq("map:invite:" + response.token()), eq("1"), eq(Duration.ofHours(48)));
     }
 
     @Test
