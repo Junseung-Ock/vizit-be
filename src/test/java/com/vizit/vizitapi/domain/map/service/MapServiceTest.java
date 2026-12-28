@@ -1,0 +1,158 @@
+package com.vizit.vizitapi.domain.map.service;
+
+import com.vizit.vizitapi.domain.map.dto.JoinMapRequest;
+import com.vizit.vizitapi.domain.map.dto.MapInviteLinkResponse;
+import com.vizit.vizitapi.domain.map.dto.MapResponse;
+import com.vizit.vizitapi.domain.map.entity.MapMember;
+import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
+import com.vizit.vizitapi.domain.map.entity.TravelMap;
+import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
+import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
+import com.vizit.vizitapi.domain.user.repository.UserRepository;
+import com.vizit.vizitapi.global.exception.CustomException;
+import com.vizit.vizitapi.global.exception.ErrorCode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Duration;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class MapServiceTest {
+
+    @Mock private TravelMapRepository travelMapRepository;
+    @Mock private MapMemberRepository mapMemberRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ValueOperations<String, String> valueOperations;
+
+    @InjectMocks private MapService mapService;
+
+    private TravelMap mapWithId(Long id) {
+        TravelMap map = TravelMap.create("test map", 1L);
+        ReflectionTestUtils.setField(map, "id", id);
+        return map;
+    }
+
+    // ── createInviteLink ──────────────────────────────────────────────────────
+
+    @Test
+    void OWNER가_초대링크를_생성하면_UUID_토큰이_반환된다() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 1L))
+                .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
+        doNothing().when(valueOperations).set(anyString(), anyString(), any());
+
+        MapInviteLinkResponse response = mapService.createInviteLink(1L, 1L);
+
+        assertThat(response.token()).isNotBlank();
+        verify(valueOperations).set(eq("map:invite:" + response.token()), eq("1"), eq(Duration.ofHours(48)));
+    }
+
+    @Test
+    void MEMBER가_초대링크_생성을_시도하면_ACCESS_DENIED() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 2L))
+                .thenReturn(Optional.of(MapMember.of(1L, 2L, MapMemberRole.MEMBER)));
+
+        assertThatThrownBy(() -> mapService.createInviteLink(2L, 1L))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_ACCESS_DENIED);
+    }
+
+    @Test
+    void 비멤버가_초대링크_생성을_시도하면_ACCESS_DENIED() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> mapService.createInviteLink(99L, 1L))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_ACCESS_DENIED);
+    }
+
+    // ── joinByInviteLink ──────────────────────────────────────────────────────
+
+    @Test
+    void 유효한_토큰으로_참여하면_멤버가_추가된다() {
+        TravelMap map = mapWithId(1L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("map:invite:valid-token")).thenReturn("1");
+        when(mapMemberRepository.existsByMapIdAndUserId(1L, 2L)).thenReturn(false);
+        when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
+        when(mapMemberRepository.save(any())).thenReturn(null);
+        when(mapMemberRepository.countByMapId(1L)).thenReturn(2);
+
+        MapResponse response = mapService.joinByInviteLink(2L, new JoinMapRequest("valid-token"));
+
+        assertThat(response.memberCount()).isEqualTo(2);
+        verify(mapMemberRepository).save(any(MapMember.class));
+    }
+
+    @Test
+    void 잘못된_토큰으로_참여하면_INVITE_NOT_FOUND() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(anyString())).thenReturn(null);
+
+        assertThatThrownBy(() -> mapService.joinByInviteLink(2L, new JoinMapRequest("bad-token")))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_INVITE_NOT_FOUND);
+    }
+
+    @Test
+    void 이미_멤버인_유저가_참여하면_MEMBER_ALREADY_EXISTS() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("map:invite:token")).thenReturn("1");
+        when(mapMemberRepository.existsByMapIdAndUserId(1L, 2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> mapService.joinByInviteLink(2L, new JoinMapRequest("token")))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_MEMBER_ALREADY_EXISTS);
+    }
+
+    // ── leaveMap ──────────────────────────────────────────────────────────────
+
+    @Test
+    void MEMBER가_지도를_나가면_성공한다() {
+        MapMember membership = MapMember.of(1L, 2L, MapMemberRole.MEMBER);
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 2L)).thenReturn(Optional.of(membership));
+
+        mapService.leaveMap(2L, 1L);
+
+        verify(mapMemberRepository).delete(membership);
+    }
+
+    @Test
+    void OWNER가_나가기를_시도하면_OWNER_CANNOT_LEAVE() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 1L))
+                .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
+
+        assertThatThrownBy(() -> mapService.leaveMap(1L, 1L))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_OWNER_CANNOT_LEAVE);
+    }
+
+    @Test
+    void 비멤버가_나가기를_시도하면_ACCESS_DENIED() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> mapService.leaveMap(99L, 1L))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_ACCESS_DENIED);
+    }
+}
