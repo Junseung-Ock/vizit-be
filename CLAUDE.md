@@ -80,8 +80,9 @@ docker-compose up -d
 |--------|------|
 | LegalDistrict | 행정안전부 법정동 코드 (시도/시군구/읍면동 계층) — 앱 시작 시 CSV 자동 적재 |
 | User | 카카오 OAuth 로그인, 랭킹 동의, 전국일주 횟수 |
-| Place | 카카오 장소 캐시 + 행정구역 코드 |
-| UserPlace | 유저별 장소 저장 (WISHLIST/VISITED, 공개 범위) |
+| TravelMap | 공유 여행 지도 — 멤버들이 함께 장소/사진/정복 현황을 공유하는 단위 |
+| MapMember | 지도 멤버 관리 (OWNER/MEMBER), UUID 링크 초대 (Redis TTL 48h) |
+| MapPlace | 지도 내 장소 저장 (카카오 장소 기반, 기록 전용 — 정복 트리거 아님) |
 | ConquestRound | 정복 회차 관리 |
 | RegionConquest | 회차별 시군구 정복 현황 |
 | Memory | 추억 (글, 사진, 동행 태그) |
