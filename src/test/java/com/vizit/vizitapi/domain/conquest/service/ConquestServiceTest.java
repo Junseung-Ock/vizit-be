@@ -100,7 +100,7 @@ class ConquestServiceTest {
         assertThat(response.conqueredRegionCount()).isEqualTo(1);
         assertThat(response.totalRegionCount()).isEqualTo(269);
         assertThat(response.roundCompleted()).isFalse();
-        verify(regionConquestRepository).save(argThat(rc ->
+        verify(regionConquestRepository).saveAndFlush(argThat(rc ->
                 rc.getRoundId().equals(10L) && rc.getMapId().equals(1L) && "11010".equals(rc.getRegionCode())
         ));
     }

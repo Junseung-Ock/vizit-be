@@ -53,7 +53,9 @@ public class ConquestService {
         boolean newConquest = !regionConquestRepository.existsByRoundIdAndRegionCode(round.getId(), regionCode);
         if (newConquest) {
             try {
-                regionConquestRepository.save(RegionConquest.of(round.getId(), mapId, regionCode));
+                // saveAndFlush로 즉시 flush해 예외가 try-catch 안에서 발생하도록 보장
+                // (save만 사용하면 이후 countByRoundId flush 시점에 예외가 발생해 catch가 동작하지 않음)
+                regionConquestRepository.saveAndFlush(RegionConquest.of(round.getId(), mapId, regionCode));
             } catch (DataIntegrityViolationException e) {
                 if (e.getCause() instanceof ConstraintViolationException) {
                     newConquest = false;
