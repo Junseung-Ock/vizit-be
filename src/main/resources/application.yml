@@ -17,6 +17,8 @@ jwt:
 kakao:
   api:
     base-url: https://kapi.kakao.com
+    local-base-url: https://dapi.kakao.com
+    rest-key: ${KAKAO_REST_KEY}
 
 springdoc:
   api-docs:
