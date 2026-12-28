@@ -3,6 +3,8 @@ package com.vizit.vizitapi.domain.map.service;
 import com.vizit.vizitapi.domain.map.dto.JoinMapRequest;
 import com.vizit.vizitapi.domain.map.dto.MapInviteLinkResponse;
 import com.vizit.vizitapi.domain.map.dto.MapResponse;
+import com.vizit.vizitapi.domain.map.dto.UpdateConquestUnitRequest;
+import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.MapMember;
 import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
@@ -41,7 +43,7 @@ class MapServiceTest {
     @InjectMocks private MapService mapService;
 
     private TravelMap mapWithId(Long id) {
-        TravelMap map = TravelMap.create("test map", 1L);
+        TravelMap map = TravelMap.create("test map", 1L, ConquestUnit.SIGUNGU);
         ReflectionTestUtils.setField(map, "id", id);
         return map;
     }
@@ -121,6 +123,43 @@ class MapServiceTest {
                 .isInstanceOf(CustomException.class)
                 .extracting(e -> ((CustomException) e).getErrorCode())
                 .isEqualTo(ErrorCode.MAP_MEMBER_ALREADY_EXISTS);
+    }
+
+    // ── updateConquestUnit ────────────────────────────────────────────────────
+
+    @Test
+    void OWNER가_conquestUnit을_변경하면_엔티티와_응답에_반영된다() {
+        TravelMap map = mapWithId(1L);
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 1L))
+                .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
+        when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
+        when(mapMemberRepository.countByMapId(1L)).thenReturn(1);
+
+        MapResponse response = mapService.updateConquestUnit(1L, 1L, new UpdateConquestUnitRequest(ConquestUnit.DONG));
+
+        assertThat(map.getConquestUnit()).isEqualTo(ConquestUnit.DONG);
+        assertThat(response.conquestUnit()).isEqualTo(ConquestUnit.DONG);
+    }
+
+    @Test
+    void MEMBER가_conquestUnit_변경을_시도하면_ACCESS_DENIED() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 2L))
+                .thenReturn(Optional.of(MapMember.of(1L, 2L, MapMemberRole.MEMBER)));
+
+        assertThatThrownBy(() -> mapService.updateConquestUnit(2L, 1L, new UpdateConquestUnitRequest(ConquestUnit.DONG)))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_ACCESS_DENIED);
+    }
+
+    @Test
+    void 비멤버가_conquestUnit_변경을_시도하면_ACCESS_DENIED() {
+        when(mapMemberRepository.findByMapIdAndUserId(1L, 99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> mapService.updateConquestUnit(99L, 1L, new UpdateConquestUnitRequest(ConquestUnit.DONG)))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MAP_ACCESS_DENIED);
     }
 
     // ── leaveMap ──────────────────────────────────────────────────────────────

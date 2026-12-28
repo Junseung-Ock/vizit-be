@@ -1,5 +1,6 @@
 package com.vizit.vizitapi.domain.map.dto;
 
+import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.MapStatus;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
 
@@ -10,6 +11,7 @@ public record MapDetailResponse(
         Long id,
         String name,
         MapStatus status,
+        ConquestUnit conquestUnit,
         List<MapMemberResponse> members,
         LocalDateTime createdAt
 ) {
@@ -18,6 +20,7 @@ public record MapDetailResponse(
                 map.getId(),
                 map.getName(),
                 map.getStatus(),
+                map.getConquestUnit(),
                 members,
                 map.getCreatedAt()
         );

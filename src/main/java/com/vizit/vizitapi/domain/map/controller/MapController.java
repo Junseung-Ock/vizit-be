@@ -56,6 +56,14 @@ public class MapController {
         return ApiResponse.ok(mapService.joinByInviteLink(userDetails.getUserId(), request));
     }
 
+    @PatchMapping("/{mapId}/conquest-unit")
+    public ApiResponse<MapResponse> updateConquestUnit(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long mapId,
+            @RequestBody @Valid UpdateConquestUnitRequest request) {
+        return ApiResponse.ok(mapService.updateConquestUnit(userDetails.getUserId(), mapId, request));
+    }
+
     @DeleteMapping("/{mapId}/members")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leaveMap(
