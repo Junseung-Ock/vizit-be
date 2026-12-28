@@ -87,7 +87,9 @@ class ConquestServiceTest {
         when(mapMemberRepository.existsByMapIdAndUserId(1L, 2L)).thenReturn(true);
         when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
         when(kakaoLocalClient.coordToRegionCode(X, Y)).thenReturn(REGION_CODE);
-        when(verificationPhotoRepository.save(any())).thenReturn(savedPhoto(1L, 2L, "11010"));
+        when(verificationPhotoRepository.save(argThat(p ->
+                p.getMapId().equals(1L) && p.getUserId().equals(2L) && "11010".equals(p.getRegionCode())
+        ))).thenReturn(savedPhoto(1L, 2L, "11010"));
         when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
         when(regionConquestRepository.existsByRoundIdAndRegionCode(10L, "11010")).thenReturn(false);
         when(regionConquestRepository.countByRoundId(10L)).thenReturn(1);
@@ -96,9 +98,11 @@ class ConquestServiceTest {
 
         assertThat(response.newConquest()).isTrue();
         assertThat(response.conqueredRegionCount()).isEqualTo(1);
-        assertThat(response.totalRegionCount()).isEqualTo(268);
+        assertThat(response.totalRegionCount()).isEqualTo(269);
         assertThat(response.roundCompleted()).isFalse();
-        verify(regionConquestRepository).save(any(RegionConquest.class));
+        verify(regionConquestRepository).save(argThat(rc ->
+                rc.getRoundId().equals(10L) && rc.getMapId().equals(1L) && "11010".equals(rc.getRegionCode())
+        ));
     }
 
     // ── 중복 정복 ─────────────────────────────────────────────────────────────
