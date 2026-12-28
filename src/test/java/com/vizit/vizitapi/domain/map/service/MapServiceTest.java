@@ -8,8 +8,11 @@ import com.vizit.vizitapi.domain.map.entity.ConquestUnit;
 import com.vizit.vizitapi.domain.map.entity.MapMember;
 import com.vizit.vizitapi.domain.map.entity.MapMemberRole;
 import com.vizit.vizitapi.domain.map.entity.TravelMap;
+import com.vizit.vizitapi.domain.conquest.repository.ConquestRoundRepository;
+import com.vizit.vizitapi.domain.conquest.repository.RegionConquestRepository;
 import com.vizit.vizitapi.domain.map.repository.MapMemberRepository;
 import com.vizit.vizitapi.domain.map.repository.TravelMapRepository;
+import com.vizit.vizitapi.domain.region.repository.LegalDistrictRepository;
 import com.vizit.vizitapi.domain.user.repository.UserRepository;
 import com.vizit.vizitapi.global.exception.CustomException;
 import com.vizit.vizitapi.global.exception.ErrorCode;
@@ -39,8 +42,17 @@ class MapServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private StringRedisTemplate redisTemplate;
     @Mock private ValueOperations<String, String> valueOperations;
+    @Mock private ConquestRoundRepository conquestRoundRepository;
+    @Mock private RegionConquestRepository regionConquestRepository;
+    @Mock private LegalDistrictRepository legalDistrictRepository;
 
     @InjectMocks private MapService mapService;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(anyLong()))
+                .thenReturn(Optional.empty());
+    }
 
     private TravelMap mapWithId(Long id) {
         TravelMap map = TravelMap.create("test map", 1L, ConquestUnit.SIGUNGU);
