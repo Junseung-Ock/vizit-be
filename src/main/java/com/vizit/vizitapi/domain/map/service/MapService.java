@@ -68,8 +68,8 @@ public class MapService {
         }
 
         int memberCount = mapMemberRepository.countByMapId(mapId);
-        int totalCount = getTotalRegionCount(request.conquestUnit());
-        return MapResponse.of(map, memberCount, 0, totalCount);
+        int[] counts = getConquestCounts(mapId, request.conquestUnit());
+        return MapResponse.of(map, memberCount, counts[0], counts[1]);
     }
 
     public List<MapResponse> getMyMaps(Long userId) {

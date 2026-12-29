@@ -202,12 +202,13 @@ class MapServiceTest {
                 .thenReturn(Optional.of(MapMember.of(1L, 1L, MapMemberRole.OWNER)));
         when(travelMapRepository.findById(1L)).thenReturn(Optional.of(map));
         when(mapMemberRepository.countByMapId(1L)).thenReturn(1);
-        // 가드가 실패해 실제로 호출되는 경우 round를 반환하도록 설정 (가드가 동작하면 호출 안 됨)
-        lenient().when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
+        when(conquestRoundRepository.findByMapIdAndCompletedAtIsNull(1L)).thenReturn(Optional.of(round));
+        when(regionConquestRepository.countByRoundId(10L)).thenReturn(5);
 
-        mapService.updateConquestUnit(1L, 1L, new UpdateConquestUnitRequest(ConquestUnit.SIGUNGU));
+        MapResponse response = mapService.updateConquestUnit(1L, 1L, new UpdateConquestUnitRequest(ConquestUnit.SIGUNGU));
 
         verify(regionConquestRepository, never()).deleteAllByRoundId(any());
+        assertThat(response.conqueredRegionCount()).isEqualTo(5);
     }
 
     @Test
