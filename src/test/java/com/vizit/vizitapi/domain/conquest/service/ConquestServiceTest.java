@@ -123,7 +123,7 @@ class ConquestServiceTest {
         VerificationPhotoResponse response = conquestService.uploadVerificationPhoto(2L, 1L, X, Y);
 
         assertThat(response.newConquest()).isFalse();
-        verify(regionConquestRepository, never()).save(any(RegionConquest.class));
+        verify(regionConquestRepository, never()).saveAndFlush(any(RegionConquest.class));
     }
 
     // ── 회차 완료 ─────────────────────────────────────────────────────────────
