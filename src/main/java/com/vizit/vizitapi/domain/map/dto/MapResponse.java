@@ -12,15 +12,19 @@ public record MapResponse(
         MapStatus status,
         ConquestUnit conquestUnit,
         int memberCount,
+        int conqueredRegionCount,
+        int totalRegionCount,
         LocalDateTime createdAt
 ) {
-    public static MapResponse of(TravelMap map, int memberCount) {
+    public static MapResponse of(TravelMap map, int memberCount, int conqueredRegionCount, int totalRegionCount) {
         return new MapResponse(
                 map.getId(),
                 map.getName(),
                 map.getStatus(),
                 map.getConquestUnit(),
                 memberCount,
+                conqueredRegionCount,
+                totalRegionCount,
                 map.getCreatedAt()
         );
     }
